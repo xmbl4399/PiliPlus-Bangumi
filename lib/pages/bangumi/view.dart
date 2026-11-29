@@ -10,6 +10,7 @@ import 'package:PiliPlus/pages/bangumi/widgets/bangumi_card_skeleton.dart';
 import 'package:PiliPlus/pages/bangumi/widgets/bangumi_card_v.dart';
 import 'package:PiliPlus/utils/grid.dart';
 import 'package:PiliPlus/utils/storage_pref.dart';
+import 'package:flutter_staggered_grid_view/flutter_staggered_grid_view.dart';
 import 'package:get/get.dart';
 import 'package:material_ui/material_ui.dart';
 
@@ -152,7 +153,7 @@ class BangumiCalendarView extends StatelessWidget {
         () => switch (controller.state.value) {
           Loading() => CustomScrollView(
             controller: controller.scrollController,
-            slivers: [_skeletonSliver(context, textExtent: 46, count: 6)],
+            slivers: [_skeletonSliver(context, count: 6)],
           ),
           Error(:final errMsg) => CustomScrollView(
             controller: controller.scrollController,
@@ -194,12 +195,16 @@ class BangumiCalendarView extends StatelessWidget {
                       child: Text('这天没有可显示的番剧', style: TextStyle(fontSize: 12)),
                     ),
                   )
-                : SliverGrid.builder(
-                    gridDelegate: _gridDelegate(context, textExtent: 46),
-                    itemCount: group.items.length,
-                    itemBuilder: (context, index) => BangumiCardV(
-                      item: group.items[index],
-                      showEpisodes: false,
+                : SliverMasonryGrid(
+                    mainAxisSpacing: Style.cardSpace,
+                    crossAxisSpacing: Style.cardSpace,
+                    gridDelegate: _masonryDelegate,
+                    delegate: SliverChildBuilderDelegate(
+                      (context, index) => BangumiCardV(
+                        item: group.items[index],
+                        showEpisodes: false,
+                      ),
+                      childCount: group.items.length,
                     ),
                   ),
           ),
@@ -222,12 +227,11 @@ class BangumiMonthView extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final isTv = controller.category == BangumiCategory.tvAnime;
-    final coverTags = Pref.bangumiShowTags && isTv;
-    final showTags =
+    // 动画四个分类（TV / WEB / OVA / 剧场版）统一把题材 tag 贴到封面左上角，
+    // 标题区因此只剩标题本身；影视分类不贴 tag（原本也不展示）。
+    final coverTags =
         Pref.bangumiShowTags &&
-        controller.category.type == bangumiTypeAnime &&
-        !isTv;
+        controller.category.type == bangumiTypeAnime;
     final showEpisodes =
         Pref.bangumiShowEpisodes &&
         controller.category == BangumiCategory.tvAnime;
@@ -246,11 +250,7 @@ class BangumiMonthView extends StatelessWidget {
 
         if (groups.isEmpty && controller.hasMore.value) {
           slivers.add(
-            _skeletonSliver(
-              context,
-              textExtent: coverTags ? 46 : 60,
-              count: 6,
-            ),
+            _skeletonSliver(context, count: 6),
           );
         }
 
@@ -268,17 +268,17 @@ class BangumiMonthView extends StatelessWidget {
                 padding: const EdgeInsets.symmetric(
                   horizontal: Style.safeSpace,
                 ),
-                sliver: SliverGrid.builder(
-                  gridDelegate: _gridDelegate(
-                    context,
-                    textExtent: coverTags ? 46 : 60,
-                  ),
-                  itemCount: items.length,
-                  itemBuilder: (context, index) => BangumiCardV(
-                    item: items[index],
-                    showTags: showTags,
-                    showEpisodes: showEpisodes,
-                    coverTags: coverTags,
+                sliver: SliverMasonryGrid(
+                  mainAxisSpacing: Style.cardSpace,
+                  crossAxisSpacing: Style.cardSpace,
+                  gridDelegate: _masonryDelegate,
+                  delegate: SliverChildBuilderDelegate(
+                    (context, index) => BangumiCardV(
+                      item: items[index],
+                      showEpisodes: showEpisodes,
+                      coverTags: coverTags,
+                    ),
+                    childCount: items.length,
                   ),
                 ),
               ),
@@ -287,11 +287,7 @@ class BangumiMonthView extends StatelessWidget {
 
         if (loading && groups.isNotEmpty) {
           slivers.add(
-            _skeletonSliver(
-              context,
-              textExtent: coverTags ? 46 : 60,
-              count: 2,
-            ),
+            _skeletonSliver(context, count: 2),
           );
         }
 
@@ -429,7 +425,6 @@ class _GroupTitle extends StatelessWidget {
 
 Widget _skeletonSliver(
   BuildContext context, {
-  required double textExtent,
   int count = 6,
 }) => SliverPadding(
   padding: const EdgeInsets.fromLTRB(
@@ -438,22 +433,22 @@ Widget _skeletonSliver(
     Style.safeSpace,
     0,
   ),
-  sliver: SliverGrid.builder(
-    gridDelegate: _gridDelegate(context, textExtent: textExtent),
-    itemCount: count,
-    itemBuilder: (context, _) => const BangumiCardSkeleton(),
+  sliver: SliverMasonryGrid(
+    mainAxisSpacing: Style.cardSpace,
+    crossAxisSpacing: Style.cardSpace,
+    gridDelegate: _masonryDelegate,
+    delegate: SliverChildBuilderDelegate(
+      (context, _) => const BangumiCardSkeleton(),
+      childCount: count,
+    ),
   ),
 );
 
-SliverGridDelegateWithExtentAndRatio _gridDelegate(
-  BuildContext context, {
-  double textExtent = 60,
-}) => SliverGridDelegateWithExtentAndRatio(
-  mainAxisSpacing: Style.cardSpace,
-  crossAxisSpacing: Style.cardSpace,
-  maxCrossAxisExtent: Grid.smallCardWidth * 0.6,
-  childAspectRatio: 0.75,
-  // TV 卡片 tag 贴在封面上，标题区只需容纳两行（46dp）；
-  // 其它分类标题下还有一行 tag（60dp）。
-  mainAxisExtent: MediaQuery.textScalerOf(context).scale(textExtent),
-);
+/// 真实卡片用的瀑布流布局委托。
+///
+/// 卡片高度按内容自适应（标题 1~2 行、有无题材 tag 行），像 SliverGrid 那样
+/// 用固定 `mainAxisExtent` 会把短标题的卡片撑高，底部留出大片空白。
+SliverSimpleGridDelegate get _masonryDelegate =>
+    SliverSimpleGridDelegateWithMaxCrossAxisExtent(
+      maxCrossAxisExtent: Grid.smallCardWidth * 0.6,
+    );

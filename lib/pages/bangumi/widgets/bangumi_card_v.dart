@@ -13,16 +13,14 @@ class BangumiCardV extends StatelessWidget {
   const BangumiCardV({
     super.key,
     required this.item,
-    this.showTags = true,
     this.showEpisodes = true,
     this.coverTags = false,
   });
 
   final BangumiItem item;
-  final bool showTags;
   final bool showEpisodes;
 
-  /// 是否把白名单筛出的题材 tag 贴到封面左上角（TV 番剧用）。
+  /// 是否把白名单筛出的题材 tag 贴到封面左上角（动画分类用）。
   final bool coverTags;
 
   void _onTap() {
@@ -32,7 +30,6 @@ class BangumiCardV extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final theme = Theme.of(context);
     return Card(
       margin: EdgeInsets.zero,
       clipBehavior: Clip.antiAlias,
@@ -40,8 +37,11 @@ class BangumiCardV extends StatelessWidget {
       child: InkWell(
         borderRadius: Style.mdRadius,
         onTap: _onTap,
+        // 高度按内容自适应：外层用瀑布流布局，卡片不再被撑到统一高度，
+        // 标题一行就只占一行，不会在下面留出空白。
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
+          mainAxisSize: MainAxisSize.min,
           children: [
             AspectRatio(
               aspectRatio: Style.aspectRatio3x4,
@@ -101,20 +101,6 @@ class BangumiCardV extends StatelessWidget {
                     overflow: TextOverflow.ellipsis,
                     style: const TextStyle(fontSize: 13, height: 1.2),
                   ),
-                  if (showTags && !coverTags && item.tags.isNotEmpty)
-                    Padding(
-                      padding: const EdgeInsets.only(top: 3),
-                      child: Text(
-                        item.tags.join(' · '),
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
-                        style: TextStyle(
-                          fontSize: 11,
-                          height: 1.2,
-                          color: theme.colorScheme.outline,
-                        ),
-                      ),
-                    ),
                 ],
               ),
             ),
