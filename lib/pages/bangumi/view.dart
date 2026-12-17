@@ -10,7 +10,6 @@ import 'package:PiliPlus/pages/bangumi/widgets/bangumi_card_skeleton.dart';
 import 'package:PiliPlus/pages/bangumi/widgets/bangumi_card_v.dart';
 import 'package:PiliPlus/utils/grid.dart';
 import 'package:PiliPlus/utils/storage_pref.dart';
-import 'package:flutter_staggered_grid_view/flutter_staggered_grid_view.dart';
 import 'package:get/get.dart';
 import 'package:material_ui/material_ui.dart';
 
@@ -195,16 +194,12 @@ class BangumiCalendarView extends StatelessWidget {
                       child: Text('这天没有可显示的番剧', style: TextStyle(fontSize: 12)),
                     ),
                   )
-                : SliverMasonryGrid(
-                    mainAxisSpacing: Style.cardSpace,
-                    crossAxisSpacing: Style.cardSpace,
-                    gridDelegate: _masonryDelegate,
-                    delegate: SliverChildBuilderDelegate(
-                      (context, index) => BangumiCardV(
-                        item: group.items[index],
-                        showEpisodes: false,
-                      ),
-                      childCount: group.items.length,
+                : SliverGrid.builder(
+                    gridDelegate: _gridDelegate(context),
+                    itemCount: group.items.length,
+                    itemBuilder: (context, index) => BangumiCardV(
+                      item: group.items[index],
+                      showEpisodes: false,
                     ),
                   ),
           ),
@@ -268,17 +263,13 @@ class BangumiMonthView extends StatelessWidget {
                 padding: const EdgeInsets.symmetric(
                   horizontal: Style.safeSpace,
                 ),
-                sliver: SliverMasonryGrid(
-                  mainAxisSpacing: Style.cardSpace,
-                  crossAxisSpacing: Style.cardSpace,
-                  gridDelegate: _masonryDelegate,
-                  delegate: SliverChildBuilderDelegate(
-                    (context, index) => BangumiCardV(
-                      item: items[index],
-                      showEpisodes: showEpisodes,
-                      coverTags: coverTags,
-                    ),
-                    childCount: items.length,
+                sliver: SliverGrid.builder(
+                  gridDelegate: _gridDelegate(context),
+                  itemCount: items.length,
+                  itemBuilder: (context, index) => BangumiCardV(
+                    item: items[index],
+                    showEpisodes: showEpisodes,
+                    coverTags: coverTags,
                   ),
                 ),
               ),
@@ -433,22 +424,25 @@ Widget _skeletonSliver(
     Style.safeSpace,
     0,
   ),
-  sliver: SliverMasonryGrid(
-    mainAxisSpacing: Style.cardSpace,
-    crossAxisSpacing: Style.cardSpace,
-    gridDelegate: _masonryDelegate,
-    delegate: SliverChildBuilderDelegate(
-      (context, _) => const BangumiCardSkeleton(),
-      childCount: count,
-    ),
+  sliver: SliverGrid.builder(
+    gridDelegate: _gridDelegate(context),
+    itemCount: count,
+    itemBuilder: (context, _) => const BangumiCardSkeleton(),
   ),
 );
 
-/// 真实卡片用的瀑布流布局委托。
+/// 等高网格布局委托。
 ///
-/// 卡片高度按内容自适应（标题 1~2 行、有无题材 tag 行），像 SliverGrid 那样
-/// 用固定 `mainAxisExtent` 会把短标题的卡片撑高，底部留出大片空白。
-SliverSimpleGridDelegate get _masonryDelegate =>
-    SliverSimpleGridDelegateWithMaxCrossAxisExtent(
+/// 卡片 title 固定两行（13 × 1.2 × 2 ≈ 31.2）+ 上下内边距 10 → 41.2，
+/// 行高留 46，短标题卡片底部会留少量空白。
+///
+/// 不用 `SliverMasonryGrid`：其 0.7.0 实现滑到组边界时会抛负的
+/// `scrollOffsetCorrection`，把列表拽回上一组（见 `docs/` 排查记录）。
+SliverGridDelegateWithExtentAndRatio _gridDelegate(BuildContext context) =>
+    SliverGridDelegateWithExtentAndRatio(
+      mainAxisSpacing: Style.cardSpace,
+      crossAxisSpacing: Style.cardSpace,
       maxCrossAxisExtent: Grid.smallCardWidth * 0.6,
+      childAspectRatio: 0.75,
+      mainAxisExtent: MediaQuery.textScalerOf(context).scale(46),
     );

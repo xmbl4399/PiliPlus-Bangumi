@@ -37,8 +37,7 @@ class BangumiCardV extends StatelessWidget {
       child: InkWell(
         borderRadius: Style.mdRadius,
         onTap: _onTap,
-        // 高度按内容自适应：外层用瀑布流布局，卡片不再被撑到统一高度，
-        // 标题一行就只占一行，不会在下面留出空白。
+        // 外层是等高 SliverGrid（行高固定），卡片内容按需占位，标题 1~2 行。
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           mainAxisSize: MainAxisSize.min,
